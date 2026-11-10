@@ -19,7 +19,7 @@ Simulates forest carbon impacts, biodiversity, resilience, water retention, and 
 
 1. Install packages:
 ```r
-install.packages(c("tidyverse", "ggplot2", "jsonlite", "readr", "dplyr", "plotly"))
+install.packages(c("ggplot2", "jsonlite"))
 ```
 
 2. Optional: run a simulation on the [web app](https://forest-impact-simulator.vercel.app/) and download CSV, or use the included `sample-forest-planting-data.csv`.
@@ -61,8 +61,8 @@ One row per plot:
 | `tree_type` | Yes | Species name |
 | `carbon_per_tree` | Yes | Mature kg CO₂/year **per tree** |
 | `trees_per_ha` | No | Default 625 |
-| `biodiversity_score` | No | 0–5 scale |
-| `resilience_score` | No | 0–5 scale |
+| `biodiversity_score` | No | 0–5 species base. Default 4 |
+| `resilience_score` | No | 0–5 species base. Default 4 |
 | `latitude`, `longitude`, `simulation_years` | No | Shared across rows |
 | `soil_carbon`, `temperature`, `precipitation` | No | Environmental inputs |
 
@@ -74,13 +74,27 @@ Edit the `manual_land_data` / `manual_location` frames in the notebook when no C
 
 ## Calculations (aligned with web app)
 
-**Planting growth factors:** Year 1: 5%, 2: 15%, 3: 30%, 4: 50%, 5: 70%, 6–10: 80%, 11–20: 90%, 20+: 100%.
+**Planting growth factors:** Year 1: 5%, 2: 15%, 3: 30%, 4: 50%, 5: 70%, 6–10: 80%, 11–20: 90%, 21+: 100%. Year 20 is still 90%.
 
-**Clear-cutting:** Sum of age-based sequestration from year 1…`tree_age` (immediate release) plus lost future sequestration over the simulation period.
+**Reported carbon** is always recalculated from that curve. A web-app CSV `total_carbon_kg_co2` is printed as a cross-check. `annual_carbon_sequestration_kg_co2_year` is the mature annual rate; the period average is the growth-curve total divided by the number of years.
 
-**Soil modifier:** `+ soil_carbon_g_kg × 0.1` kg CO₂/year per tree-equivalent rate.
+**Clear-cutting:** Sum of age-based sequestration from year 1…`tree_age` (carbon stored in the current stand) plus lost future sequestration over the simulation period.
+
+**Soil modifier:** `+ soil_carbon_g_kg × 0.1` kg CO₂/year added to the per-tree mature rate.
+
+**Species mix:** percentages are used when they sum to 100 (within 0.01). Otherwise each species gets an equal share, and tree counts are whole numbers that still add up to the stand.
+
+**Biodiversity / resilience:** species base, plus a time bonus capped at ±1 (0.05 and 0.03 per year), plus a forest-size bonus capped at ±1 (`log10(trees) × 0.2`).
+
+**Water / air:** latitude fallback, or the climate base when precipitation (and temperature, for air) is present, plus the annual change and a size bonus. Water and planting air are capped at 95%. Clear-cutting air can fall to -80%.
 
 **Comparisons:** Car (~4,600 kg CO₂/year), NY–London flight (~986 kg), US household electricity (~7,500 kg/year).
+
+Run the calculation checks with:
+
+```bash
+Rscript tests/test_impact.R
+```
 
 ## Usage
 
